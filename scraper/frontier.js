@@ -145,16 +145,19 @@ export function extractItineraries(data, date, airportMap = {}) {
 }
 
 export function looksBlocked(html, status) {
-  if (status === 403 || status === 429) return true;
-  return /px-captcha|_pxCaptcha|Access to this page has been denied|Press &amp; Hold|Press & Hold|perimeterx/i.test(html || '');
+  // 406 is what Frontier's current bot protection (DataDome) answers with.
+  if (status === 403 || status === 406 || status === 429) return true;
+  return /px-captcha|_pxCaptcha|Access to this page has been denied|Press &amp; Hold|Press & Hold|perimeterx|captcha-delivery\.com|geo\.captcha|datadome/i.test(html || '');
 }
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 
 export class FrontierClient {
-  constructor({ headless = true, airportMap = {} } = {}) {
+  constructor({ headless = true, airportMap = {}, pagesPerSession = 25 } = {}) {
     this.headless = headless;
     this.airportMap = airportMap;
+    this.pagesPerSession = pagesPerSession;
+    this.used = 0;
   }
 
   async open() {
@@ -163,6 +166,14 @@ export class FrontierClient {
       headless: this.headless,
       args: ['--disable-blink-features=AutomationControlled'],
     });
+    await this.newSession();
+  }
+
+  /** Fresh cookies and browser context; the bot check scores long sessions. */
+  async newSession() {
+    if (this.openPages) return; // another worker is mid-page; swap next time
+    await this.context?.close().catch(() => {});
+    this.used = 0;
     this.context = await this.browser.newContext({
       userAgent: UA,
       locale: 'en-US',
@@ -190,7 +201,11 @@ export class FrontierClient {
 
   /** @returns {Promise<{status:'ok'|'blocked'|'error', itineraries?:object[], error?:string}>} */
   async search(origin, dest, date) {
-    const page = await this.context.newPage();
+    // Only swap sessions when no other worker has a page open in this one.
+    if (this.used >= this.pagesPerSession && !this.openPages) await this.newSession();
+    this.used++;
+    this.openPages = (this.openPages ?? 0) + 1;
+    const page = await this.context.newPage().catch((e) => { this.openPages--; throw e; });
     try {
       const resp = await page.goto(frontierUrl(origin, dest, date), { waitUntil: 'domcontentloaded', timeout: 45000 });
       const status = resp?.status() ?? 0;
@@ -213,6 +228,7 @@ export class FrontierClient {
     } catch (e) {
       return { status: 'error', error: String(e?.message || e).slice(0, 200) };
     } finally {
+      this.openPages--;
       await page.close().catch(() => {});
     }
   }

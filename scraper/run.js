@@ -93,6 +93,10 @@ async function buildPlan(tiers) {
       let skipped = 0;
       for (let date = from < todayDen ? todayDen : from; date <= to; date = addDays(date, 1)) {
         const offset = Math.max(0, Math.round((Date.parse(date) - Date.parse(todayDen)) / 864e5));
+        if (tier.scope === 'routes') {
+          for (const r of tier.routes ?? []) { const [o, d] = r.split('-'); add(o, d, offset, tierIdx, tier.everyMinutes, date); }
+          continue;
+        }
         for (const h of home) {
           const outs = tier.scope === 'home' ? codes : knownNonstopsFrom(h);
           const ins = tier.scope === 'home' ? codes : knownNonstopsTo(h);
@@ -180,7 +184,7 @@ const abortAfter = config.abortAfterConsecutiveBlocks ?? 6;
 let consecutiveBlocks = 0;
 let abort = false;
 
-const client = new FrontierClient({ headless: !args.headed, airportMap });
+const client = new FrontierClient({ headless: !args.headed, airportMap, pagesPerSession: config.pagesPerSession ?? 25 });
 await client.open();
 
 let cursor = 0;
@@ -211,6 +215,7 @@ async function worker(id) {
       log(`${t.date} ${route}: BLOCKED (${consecutiveBlocks} in a row)`);
       if (consecutiveBlocks >= abortAfter) { log('Too many blocks; stopping this run to stay polite.'); abort = true; stats.aborted = true; break; }
       await sleep(15000 + Math.random() * 15000);
+      await client.newSession().catch(() => {});
     } else {
       stats.errors++;
       if (stats.sampleErrors.length < 5) stats.sampleErrors.push(`${route} ${t.date}: ${res.error}`);

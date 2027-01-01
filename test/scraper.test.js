@@ -71,6 +71,7 @@ test('skips return journeys and reads multi-leg itineraries', () => {
 test('blocked page detection', () => {
   assert.ok(looksBlocked('<div id="px-captcha"></div>', 200));
   assert.ok(looksBlocked('', 403));
+  assert.ok(looksBlocked('', 406));
   assert.ok(!looksBlocked('<html>ok</html>', 200));
 });
 

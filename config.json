@@ -52,6 +52,26 @@
         "2027-01-10"
       ],
       "everyMinutes": 4320
+    },
+    {
+      "name": "trip-jan",
+      "scope": "routes",
+      "dateRange": [
+        "2027-01-04",
+        "2027-01-10"
+      ],
+      "everyMinutes": 240,
+      "routes": [
+        "MDE-MCO",
+        "MDE-DEN",
+        "MDE-IAH",
+        "MCO-MDE",
+        "IAH-MDE",
+        "GUA-DEN",
+        "GUA-IAH",
+        "DEN-GUA",
+        "IAH-GUA"
+      ]
     }
   ],
   "blackoutDates": [
@@ -100,6 +120,23 @@
         "low",
         "soldout"
       ]
+    },
+    {
+      "name": "Medellin return opens",
+      "from": "MDE",
+      "to": "*",
+      "dates": [
+        "2027-01-06",
+        "2027-01-07",
+        "2027-01-08",
+        "2027-01-09",
+        "2027-01-10"
+      ],
+      "notify": [
+        "opened"
+      ],
+      "noOvernight": false
     }
-  ]
+  ],
+  "pagesPerSession": 25
 }
